@@ -1,0 +1,64 @@
+:root {
+  --bg: #f3f5f4; --card: #ffffff; --ink: #16211d; --soft: #5a6863; --line: #d5dcd9;
+  --mark: #0b6b4f; --mark-ink: #ffffff; --bad: #a3271b;
+  font: 17px/1.6 system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #101614; --card: #1a2320; --ink: #e8efec; --soft: #9babA5; --line: #2f3c37; --mark: #5fd3a9; --mark-ink: #08231a; --bad: #ff9a8c; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 38rem; min-height: 100dvh; padding: 0 16px; background: var(--bg); color: var(--ink); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; }
+h1 { font-size: 1rem; margin: 0; }
+h2 { font-size: 1.3rem; line-height: 1.35; margin: 0 0 8px; text-wrap: balance; overflow-wrap: anywhere; }
+h3 { font-size: 0.95rem; margin: 12px 0 4px; }
+p { margin: 0 0 8px; }
+.hint, footer { color: var(--soft); font-size: 0.85rem; }
+footer { padding: 24px 0 120px; }
+a { color: var(--mark); }
+
+button, input, textarea { font: inherit; color: inherit; }
+button { min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary, #mark { background: var(--mark); border-color: var(--mark); color: var(--mark-ink); font-weight: 600; }
+button.quiet { min-height: 44px; padding: 0 10px; border-color: transparent; background: none; color: var(--mark); }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+label { display: block; margin: 0 0 14px; font-size: 0.9rem; font-weight: 600; }
+input, textarea { display: block; width: 100%; margin-top: 4px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-weight: 400; font-size: 1rem; }
+textarea { resize: vertical; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+#message { padding: 10px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+#message.error { border-color: var(--bad); color: var(--bad); }
+#message.ok { border-color: var(--mark); }
+
+nav { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--soft); }
+nav button[aria-pressed="true"] { border-color: var(--mark); color: var(--ink); font-weight: 600; }
+
+#episode { margin-bottom: 12px; }
+#episode .quiet:first-child { margin-left: -10px; }
+#composer, #manual-form, #connect { padding: 16px; margin-bottom: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+#c-time { width: 7rem; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+ol { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: 4.2rem 1fr auto; gap: 8px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+li .quiet { min-height: 28px; font-size: 0.85rem; color: var(--soft); }
+time { color: var(--mark); font-weight: 600; font-variant-numeric: tabular-nums; }
+#others { margin-top: 20px; }
+#others button { display: block; text-align: left; }
+
+#dock { position: fixed; inset: auto 0 0; display: flex; gap: 10px; max-width: 38rem; margin: 0 auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+#mark { flex: 1; min-height: 64px; font-size: 1.2rem; }
+#save { min-height: 64px; }
+
+details { margin-bottom: 10px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+summary { padding: 10px 0; cursor: pointer; }
+summary strong { overflow-wrap: anywhere; }
+summary .hint { display: block; }
+.digest { margin: 4px 0 14px; padding: 2px 14px 6px; border-radius: 8px; background: var(--bg); }
+.digest .point { padding-left: 1em; text-indent: -0.7em; margin-bottom: 4px; }
+.digest .point::before { content: "• "; }
+details > a { display: inline-block; padding: 10px 0; }
