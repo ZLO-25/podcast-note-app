@@ -58,13 +58,20 @@ export class Player extends EventTarget {
     this.#timer = setTimeout(() => this.refresh(), 1500);
   }
   toggle() { return this.now?.playing ? this.#act({ playing: false }, () => this.spotify.pause()) : this.#act({ playing: true }, () => this.spotify.resume()); }
+  // 調音量不需要暫停對時
+  async setVolume(percent) {
+    const before = this.now;
+    this.now = { ...before, device: { ...before.device, volume: percent } };
+    this.dispatchEvent(new Event('change'));
+    try { await this.spotify.volume(percent); } catch (e) { this.now = before; this.dispatchEvent(new Event('change')); throw e; }
+  }
   async go(episode, ms) {
     if (this.is(episode.episodeId)) {
       const wasPaused = !this.now.playing;
       return this.#act({ progressMs: ms, playing: true }, async () => { await this.spotify.seek(ms); if (wasPaused) await this.spotify.resume(); });
     }
     await this.spotify.play(episode.episodeId, ms);
-    this.now = { ...episode, progressMs: ms, playing: true, at: Date.now() };
+    this.now = { ...episode, progressMs: ms, playing: true, at: Date.now(), device: this.now?.device };
     this.#base = null;
     this.rate = 1;
     this.dispatchEvent(new Event('change'));

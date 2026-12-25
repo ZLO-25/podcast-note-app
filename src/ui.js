@@ -15,7 +15,7 @@ export function h(tag, props = {}, ...children) {
 const PATHS = {
   back: 'M15 5l-7 7 7 7', play: 'M8 5.5v13l10.5-6.5z', pause: 'M8 5.5v13M16 5.5v13', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   search: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20', plus: 'M12 5v14M5 12h14', out: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
-  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', pen: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', check: 'M5 12.5l4.5 4.5L19 7.5', refresh: 'M19 12a7 7 0 11-2-5M19 4v4h-4',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', pen: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', check: 'M5 12.5l4.5 4.5L19 7.5', sound: 'M4 10v4h3.5L12 18V6L7.5 10zM15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11', refresh: 'M19 12a7 7 0 11-2-5M19 4v4h-4',
 };
 export function icon(name) {
   const NS = 'http://www.w3.org/2000/svg';

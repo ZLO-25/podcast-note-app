@@ -1,49 +1,51 @@
-import { h, icon, cover, day, minutes, run, oops } from '../ui.js';
-import { app, savedEpisodes, loadEpisodes, fresh, notesOf } from '../store.js';
+import { h, icon, cover, run, oops } from '../ui.js';
+import { app, events, savedEpisodes, loadEpisodes, fresh, notesOf, withNotes, episode } from '../store.js';
 import { matches } from '../notes.js';
 import { reconnect } from './home.js';
+import { rowList } from './row.js';
 
-export async function show({ on }, id) {
+export async function show(ctx, id, { ep: target, write } = {}) {
+  const { on } = ctx;
   let data = await savedEpisodes(id);
   let info = app.shows?.items.find((s) => s.id === id) || data?.show;
   if (!info && app.spotify.connected) info = await app.spotify.show(id);
-  if (!info) return { title: '節目', el: reconnect() };
+  if (!info) return { title: '節目', parent: '#/', el: reconnect() };
   let query = '';
-  const list = h('ul', { class: 'list episodes' });
+  let only = false;
+  const rows = rowList(ctx);
   const foot = h('div', { class: 'foot' });
 
-  const row = (e) => {
-    const n = notesOf(e.episodeId).length;
-    const left = e.durationMs - (e.resumeMs || 0);
-    return h('li', {}, h('a', { class: 'entry', href: `#/ep/${e.episodeId}` }, h('span', { class: 'grow' },
-      h('strong', { class: 'clamp', title: e.title }, e.title),
-      h('span', { class: 'meta' }, n > 0 && h('mark', {}, `${n} 筆`), h('span', {}, day(e.date)),
-        h('span', {}, e.played ? '已聽完' : e.resumeMs > 30_000 ? `剩 ${minutes(left)}` : minutes(e.durationMs))))));
-  };
   function draw() {
-    const items = (data?.items || []).filter((e) => matches(query, e.title));
-    list.replaceChildren(...items.map(row));
+    const items = [...(data?.items || [])];
+    const have = new Set(items.map((e) => e.episodeId));
+    // 有筆記、但還沒載入到的舊集數，也要看得到
+    for (const d of withNotes()) if (!have.has(d.episodeId) && (d.showId === id || (!d.showId && d.show === info.name))) items.push(episode(d.episodeId));
+    if (target && !items.some((e) => e.episodeId === target) && episode(target)) items.unshift(episode(target));
+    const shown = items.filter((e) => (!only || notesOf(e.episodeId).length) && matches(query, e.title, ...notesOf(e.episodeId).map((n) => n.text)));
+    rows.show(shown);
     const rest = data?.next != null;
     foot.replaceChildren(...[
-      !data && h('p', { class: 'hint', role: 'status' }, '載入集數中'),
-      data && !items.length && h('p', { class: 'hint', role: 'status' }, query ? `已載入的 ${data.items.length} 集裡沒有「${query}」。${rest ? '更早的集數要先載入。' : ''}` : '這個節目目前沒有可以播放的集數。'),
+      !data && !items.length && h('p', { class: 'hint', role: 'status' }, '載入集數中'),
+      data && !shown.length && h('p', { class: 'hint', role: 'status' }, only && !query ? '這個節目還沒有筆記。' : query ? `已載入的集數裡沒有「${query}」。${rest ? '更早的集數要先載入。' : ''}` : '這個節目目前沒有可以播放的集數。'),
       rest && h('button', { onclick: run(async () => { data = await loadEpisodes(info, { more: true }); draw(); }) }, '載入更早的集數'),
       data && h('p', { class: 'hint' }, `已載入 ${data.items.length} 集，共 ${data.total} 集`),
     ].filter(Boolean));
   }
   async function update(force) {
     if (!force && fresh(data)) return;
-    try { data = await loadEpisodes(info); draw(); } catch (e) {
+    try { data = await loadEpisodes(info); draw(); rows.refresh(); } catch (e) {
       if (data) { if (force) oops(e); } else foot.replaceChildren(h('p', { role: 'status' }, e.message), h('button', { onclick: run(() => update(true)) }, '再試一次'));
     }
   }
-  on(app.sync, 'change', draw);
+  on(events, 'player', rows.tick);
+  on(app.sync, 'change', (e) => { if (!e.detail?.id || !rows.get(e.detail.id)) draw(); });
   draw();
   update();
-  return { title: info.name, el: h('div', { class: 'show' },
-    h('header', { class: 'masthead' }, cover(info.image, 'large'), h('div', {}, h('h1', {}, info.name), info.publisher && h('p', { class: 'meta' }, info.publisher),
+  return { title: info.name, parent: '#/', showId: id, ready: () => { const r = rows.get(target); if (r && write) r.write(); else r?.el.scrollIntoView({ block: 'center' }); }, el: h('div', { class: 'show' },
+    h('header', { class: 'masthead' }, cover(info.image, 'medium', info.name), h('div', {}, h('h1', {}, info.name), info.publisher && h('p', { class: 'meta' }, info.publisher),
       h('div', { class: 'row' }, h('a', { class: 'button quiet', href: `https://open.spotify.com/show/${id}`, target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '在 Spotify 開啟'),
         h('button', { class: 'quiet icon-only', 'aria-label': '更新集數', onclick: run(() => update(true)) }, icon('refresh'))))),
-    h('label', { class: 'search' }, icon('search'), h('input', { type: 'search', placeholder: '找集數', 'aria-label': '找集數', oninput: (e) => { query = e.target.value; draw(); } })),
-    list, foot) };
+    h('div', { class: 'filters' }, h('label', { class: 'search' }, icon('search'), h('input', { type: 'search', placeholder: '找集數或筆記', 'aria-label': '找集數或筆記', oninput: (e) => { query = e.target.value; draw(); } })),
+      h('label', { class: 'check inline' }, h('input', { type: 'checkbox', onchange: (e) => { only = e.target.checked; draw(); } }), '只看有筆記的')),
+    rows.el, foot) };
 }

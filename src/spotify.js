@@ -158,7 +158,11 @@ export class Spotify {
     const sent = Date.now();
     const d = await this.#call('/me/player?additional_types=episode', { group: 'player' });
     if (d?.item?.type !== 'episode') return null;
-    return { ...toEpisode(d.item), progressMs: d.progress_ms || 0, playing: !!d.is_playing, at: (sent + Date.now()) / 2 };
+    const v = d.device || {};
+    return {
+      ...toEpisode(d.item), progressMs: d.progress_ms || 0, playing: !!d.is_playing, at: (sent + Date.now()) / 2,
+      device: { id: v.id || '', name: v.name || '', volume: v.supports_volume === false ? null : v.volume_percent ?? null },
+    };
   }
   async play(episodeId, positionMs = 0) {
     const body = { uris: [`spotify:episode:${episodeId}`], position_ms: Math.max(0, Math.round(positionMs)) };
@@ -173,6 +177,9 @@ export class Spotify {
   }
   resume() { return this.#call('/me/player/play', { method: 'PUT', group: 'player' }); }
   pause() { return this.#call('/me/player/pause', { method: 'PUT', group: 'player' }); }
+  volume(percent) { return this.#call(`/me/player/volume?volume_percent=${Math.round(percent)}`, { method: 'PUT', group: 'player' }); }
+  async devices() { return ((await this.#call('/me/player/devices', { group: 'player' }))?.devices || []).filter((d) => d.id && !d.is_restricted).map((d) => ({ id: d.id, name: d.name, active: d.is_active })); }
+  transfer(id) { return this.#call('/me/player', { method: 'PUT', body: { device_ids: [id], play: true }, group: 'player' }); }
   seek(ms) { return this.#call(`/me/player/seek?position_ms=${Math.max(0, Math.round(ms))}`, { method: 'PUT', group: 'player' }); }
 }
 

@@ -50,6 +50,7 @@ async function start(vault, config) {
   if (bad) console.warn(`${bad} 個本機檔案打不開`);
   app.shows = await cached('shows');
   await importLegacy();
+  await importDrafts();
 }
 export function connectSpotify() {
   const { clientId, refreshToken, scope } = app.config;
@@ -77,6 +78,20 @@ async function importLegacy() {
     await app.sync.edit(meta, (doc) => { for (const n of notes) if (!doc.notes.some((x) => x.id === n.id)) doc.notes.push(n); });
   }
   localStorage.removeItem(LEGACY);
+}
+// 上一版「打到一半的字」：變成正式的筆記，一個字都不丟
+async function importDrafts() {
+  for (const key of await db.keys('kv').catch(() => [])) {
+    if (!String(key).startsWith('draft:')) continue;
+    const id = key.slice(6);
+    const draft = await cached(key);
+    if (draft?.text?.trim()) {
+      const ep = app.sync.docs.get(id)?.doc || await cached(`ep:${id}`) || {};
+      const now = Date.now();
+      await change({ ...ep, episodeId: id }, (d) => d.notes.push({ id: crypto.randomUUID(), ms: draft.ms ?? null, text: draft.text.trim(), at: now, updatedAt: now }));
+    }
+    await cache(key, null);
+  }
 }
 export async function wipe() {
   app.sync?.stop();
@@ -125,7 +140,7 @@ export function episode(id) {
   const doc = app.sync.docs.get(id)?.doc;
   const known = app.known.get(id);
   if (!doc && !known) return null;
-  const { progressMs, playing, at, ...info } = known || {};
+  const { progressMs, playing, at, device, ...info } = known || {};
   const { notes, deleted, updatedAt, v, ...meta } = doc || {};
   return { ...meta, ...info, episodeId: id };
 }

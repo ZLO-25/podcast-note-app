@@ -12,7 +12,8 @@
 - Spotify 封面不裁切、不加效果、上面不放東西；名稱要能看到全文；保留「來自 Spotify」。
 
 ## 檔案
-- `src/main.js` 解鎖、切換頁面、底部播放列；`src/views/` 每一頁
+- `src/main.js` 解鎖、切換頁面、左側節目清單；`src/views/` 每一頁
+- `src/views/row.js` 一集一列，右邊直接寫、自動儲存（沒有單集頁，也沒有儲存鈕）；`src/views/playerbar.js` 底部播放列與音量
 - `src/store.js` 共用狀態與暫存；`src/sync.js` 同步；`src/notes.js` 合併與時間
 - `src/spotify.js` API 與限流；`src/player.js` 播放時鐘；`src/db.js` IndexedDB
 - 顏色有意義：螢光黃 = 記下的時間，紅 = 現在播到這裡，不拿來裝飾

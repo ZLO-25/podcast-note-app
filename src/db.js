@@ -30,6 +30,7 @@ async function run(store, mode, fn, fallback) {
 }
 export const get = (s, k) => run(s, 'readonly', (o) => o.get(k), (m) => m.get(k));
 export const all = (s) => run(s, 'readonly', (o) => o.getAll(), (m) => [...m.values()]);
+export const keys = (s) => run(s, 'readonly', (o) => o.getAllKeys(), (m) => [...m.keys()]);
 export const put = (s, k, v) => run(s, 'readwrite', (o) => o.put(v, k), (m) => { m.set(k, v); });
 export const del = (s, k) => run(s, 'readwrite', (o) => o.delete(k), (m) => { m.delete(k); });
 export const clear = async () => { for (const s of STORES) await run(s, 'readwrite', (o) => o.clear(), (m) => m.clear()); };

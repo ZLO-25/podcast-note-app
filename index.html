@@ -29,12 +29,10 @@
     <button id="sync" class="quiet" aria-live="polite"></button>
     <a class="button quiet icon-only" href="#/settings" aria-label="設定"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg></a>
   </header>
+  <aside id="side" aria-label="關注的節目" hidden></aside>
   <main id="view" tabindex="-1"></main>
   <footer>節目名稱、封面與播放資料來自 Spotify</footer>
-  <div class="bottom">
-    <aside id="playing" aria-label="正在播放" hidden></aside>
-    <div id="dock"></div>
-  </div>
+  <section id="playing" aria-label="正在播放" hidden></section>
 </div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <script type="module" src="src/main.js"></script>

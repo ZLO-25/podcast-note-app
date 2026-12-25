@@ -1,13 +1,13 @@
 // 進入點：解鎖 → 切換頁面 → 底部的播放列與分頁。
-import { h, icon, cover, oops, toast, run } from './ui.js';
-import { app, events, configured, unlock, saveConfig } from './store.js';
+import { h, cover, oops, toast, run } from './ui.js';
+import { app, configured, unlock, saveConfig, episode, cached } from './store.js';
 import { takeRedirect, exchangeCode } from './spotify.js';
-import { clock } from './notes.js';
 import * as session from './session.js';
 import { unlockForm, setupForm } from './views/gate.js';
 import { home } from './views/home.js';
 import { show } from './views/show.js';
-import { episodeView } from './views/episode.js';
+import { flushAll } from './views/row.js';
+import { playerBar } from './views/playerbar.js';
 import { notes } from './views/notes.js';
 import { settings, syncState } from './views/settings.js';
 
@@ -21,11 +21,12 @@ let pass = '';
 
 // ---------- 上鎖與解鎖 ----------
 async function lock() {
+  await flushAll(); // 還在打的字先存好
   await session.forget();
   tabs?.postMessage('lock');
   location.replace(location.pathname);
 }
-if (tabs) tabs.onmessage = () => location.replace(location.pathname);
+if (tabs) tabs.onmessage = async () => { await flushAll(); location.replace(location.pathname); };
 
 async function open(passphrase, keep) {
   pass = passphrase;
@@ -70,12 +71,22 @@ async function route() {
   const life = (leave = new AbortController());
   const on = (target, name, fn) => target.addEventListener(name, fn, { signal: life.signal });
   const every = (ms, fn) => { const t = setInterval(() => { if (!document.hidden) fn(); }, ms); life.signal.addEventListener('abort', () => clearInterval(t)); };
-  const [, name, id, extra] = hash.split('?')[0].split('/').concat(hash.includes('?write') ? 'write' : []);
+  flushAll();
+  const [path, search] = hash.split('?');
+  const [, name, id] = path.split('/');
+  const opt = { ep: new URLSearchParams(search).get('ep'), write: /(^|&)write/.test(search || '') };
   const ctx = { on, every, lock, passphrase: () => pass };
   let next;
   try {
-    next = await (name === 'show' && /^\w+$/.test(id) ? show(ctx, id) : name === 'ep' && /^[\w-]+$/.test(id) ? episodeView(ctx, id, extra === 'write')
-      : name === 'notes' ? notes(ctx) : name === 'settings' ? settings(ctx) : home(ctx));
+    // 單集沒有自己的頁面：帶到節目頁（或筆記頁）的那一列
+    if (name === 'ep' && /^[\w-]+$/.test(id)) {
+      const e = episode(id) || await cached(`ep:${id}`);
+      const to = `${e?.showId ? `#/show/${e.showId}` : '#/notes'}?ep=${id}${opt.write ? '&write' : ''}`;
+      history.replaceState(null, '', to);
+      if (!life.signal.aborted) return await route();
+      return;
+    }
+    next = await (name === 'show' && /^\w+$/.test(id) ? show(ctx, id, opt) : name === 'notes' ? notes(ctx, opt) : name === 'settings' ? settings(ctx) : home(ctx));
   } catch (e) {
     next = { title: '打不開', el: h('section', { class: 'callout' }, h('h2', {}, '這一頁沒有載入成功'), h('p', {}, e.message), h('button', { class: 'primary', onclick: () => route() }, '再試一次')) };
   }
@@ -86,8 +97,7 @@ async function route() {
   $('title').textContent = next.root ? 'Podcast Note' : next.title;
   $('title').classList.toggle('brand', !!next.root);
   $('view').replaceChildren(next.el);
-  $('dock').replaceChildren(...(next.dock ? [next.dock] : []));
-  document.body.classList.toggle('composing', !!next.dock);
+  drawSide(next.showId);
   for (const a of document.querySelectorAll('nav a')) { if ((a.dataset.tab === 'notes') === (name === 'notes')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); if (!next.root) a.removeAttribute('aria-current'); }
   // 內文的大標題還看得到時，頁首就不重複顯示
   const h1 = next.el.querySelector('h1');
@@ -99,23 +109,26 @@ async function route() {
 }
 $('back').addEventListener('click', () => { if (depth > 1) history.back(); else location.hash = page?.parent || '#/'; });
 
-// ---------- 正在播放 ----------
-const bar = $('playing');
-const barTime = h('span', { class: 'stamp' });
-let barFor = '';
-function drawBar() {
-  const now = app.player?.now;
-  bar.hidden = !now || page?.episodeId === now.episodeId;
-  if (bar.hidden) return;
-  barTime.textContent = clock(app.player.position());
-  barTime.classList.toggle('live', now.playing);
-  if (barFor === now.episodeId && bar.childElementCount) return;
-  barFor = now.episodeId;
-  bar.replaceChildren(h('a', { class: 'entry', href: `#/ep/${now.episodeId}` }, cover(now.image, 'small', now.title), h('span', { class: 'grow' }, h('strong', { class: 'clamp one' }, now.title), h('span', { class: 'meta clamp one' }, now.show)), barTime),
-    h('a', { class: 'button primary', href: `#/ep/${now.episodeId}?write` }, icon('pen'), '記一筆'));
+// ---------- 左側的節目清單（寬螢幕）----------
+let sideFor = null;
+function drawSide(showId) {
+  const side = $('side');
+  side.hidden = !showId || !app.shows?.items.length;
+  document.body.classList.toggle('sided', !side.hidden);
+  if (side.hidden) return;
+  if (sideFor !== app.shows) {
+    sideFor = app.shows;
+    side.replaceChildren(h('ul', {}, app.shows.items.map((s) => h('li', {}, h('a', { href: `#/show/${s.id}`, title: s.name }, cover(s.image, 'tiny', s.name), h('span', { class: 'clamp' }, s.name))))));
+  }
+  for (const a of side.querySelectorAll('a')) if (a.hash === `#/show/${showId}`) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest' }); } else a.removeAttribute('aria-current');
 }
-events.addEventListener('player', drawBar);
-setInterval(() => { if (!document.hidden) drawBar(); }, 1000);
+
+// ---------- 正在播放 ----------
+const drawBar = playerBar($('playing'), (e) => {
+  const hash = `#/ep/${e.episodeId}?write`;
+  const field = document.querySelector(`#ep-${CSS.escape(e.episodeId)} .new textarea`);
+  if (field) { field.closest('.ep').scrollIntoView({ block: 'center' }); field.focus({ preventScroll: true }); } else location.hash = hash;
+});
 
 // ---------- 同步狀態 ----------
 function drawSync() {
@@ -132,14 +145,16 @@ const watch = setInterval(() => { if (!app.sync) return; clearInterval(watch); a
 document.addEventListener('visibilitychange', () => {
   if (!app.sync) return;
   app.player.wake();
+  if (document.hidden) flushAll();
   if (document.hidden ? app.sync.pending : Date.now() - app.sync.status.at > 60_000) app.sync.run();
 });
+addEventListener('pagehide', () => flushAll());
 addEventListener('online', () => { app.sync?.run(); app.player?.wake(); });
 addEventListener('unhandledrejection', (e) => oops(e.reason instanceof Error ? e.reason : new Error('發生沒預期的問題，請重新整理。')));
 // 按 / 就能開始寫（電腦）
 addEventListener('keydown', (e) => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-  const target = document.querySelector('.composer textarea') || document.querySelector('#view input[type=search]');
+  const target = document.querySelector('.ep.on .new textarea') || document.querySelector('#view .new textarea') || document.querySelector('#view input[type=search]');
   if (target) { e.preventDefault(); target.focus(); }
 });
 
