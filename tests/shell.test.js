@@ -20,3 +20,6 @@ test('CSP：只能連到三個網域，圖片只能來自自己和 Spotify', () 
   assert.equal(rule['connect-src'], 'https://accounts.spotify.com https://api.spotify.com https://api.github.com');
   assert.equal(rule['img-src'], "'self' https://*.scdn.co https://*.spotifycdn.com");
 });
+test('樣式和程式都放在 src/，不和第一版的檔名重複（瀏覽器會暫存舊檔 10 分鐘）', () => {
+  for (const old of ['app.js', 'style.css', 'lib']) assert.ok(!fs.existsSync(path.join(root, old)), old);
+});

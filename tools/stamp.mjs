@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 const root = path.resolve(import.meta.dirname, '..');
 const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${d}/${f.name}`) : `${d}/${f.name}`));
 export function stamped() {
-  const files = ['index.html', 'style.css', 'manifest.webmanifest', ...walk('src'), ...walk('icons')].sort();
+  const files = ['index.html', 'manifest.webmanifest', ...walk('src'), ...walk('icons')].sort();
   const hash = crypto.createHash('sha256');
   const body = fs.readFileSync(path.join(root, 'sw.js'), 'utf8').replace(/\r/g, '');
   for (const f of files) { const b = fs.readFileSync(path.join(root, f)); hash.update(f).update(/\.(png)$/.test(f) ? b : b.toString().replace(/\r/g, '')); }

@@ -190,7 +190,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; align-content: ce
 .settings form label { width: 100%; }
 .settings details + details { margin-top: -20px; }
 .gate { display: grid; gap: 18px; max-width: 420px; margin: 0 auto; padding: 12vh 20px 60px; }
-.gate h1 { font-size: 1.875rem; font-weight: 800; }
+.gate h1, h1.gate { font-size: 1.875rem; font-weight: 800; }
 .gate:empty { display: none; }
 .sheet { display: grid; gap: 14px; padding: 22px 20px 20px; }
 .sheet form { display: grid; gap: 14px; }
