@@ -74,7 +74,7 @@ async function route() {
   flushAll();
   const [path, search] = hash.split('?');
   const [, name, id] = path.split('/');
-  const opt = { ep: new URLSearchParams(search).get('ep'), write: /(^|&)write/.test(search || '') };
+  const opt = { ep: new URLSearchParams(search).get('ep'), write: /(^|&)write/.test(search || ''), star: /(^|&)star/.test(search || '') };
   const ctx = { on, every, lock, passphrase: () => pass };
   let next;
   try {

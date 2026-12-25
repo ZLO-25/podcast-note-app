@@ -141,10 +141,15 @@ export function episode(id) {
   const known = app.known.get(id);
   if (!doc && !known) return null;
   const { progressMs, playing, at, device, ...info } = known || {};
-  const { notes, deleted, updatedAt, v, ...meta } = doc || {};
+  const { notes, deleted, updatedAt, v, star, ...meta } = doc || {};
   return { ...meta, ...info, episodeId: id };
 }
 export const notesOf = (id) => app.sync.docs.get(id)?.doc.notes || [];
+// ---- 星號：喜愛、要重聽 ----
+export const isStarred = (id) => !!app.sync.docs.get(id)?.doc.star?.on;
+export const starred = () => [...app.sync.docs.values()].map((r) => r.doc).filter((d) => d.star?.on).sort((a, b) => b.star.at - a.star.at);
+export const setStar = (ep, on) => change(ep, (d) => { d.star = { on, at: Math.max(Date.now(), (d.star?.at || 0) + 1) }; });
+export const kept = () => [...new Set([...withNotes(), ...starred()])];
 export const withNotes = () => [...app.sync.docs.values()].map((r) => r.doc).filter((d) => d.notes.length).sort((a, b) => b.updatedAt - a.updatedAt);
 
 // 存進筆記檔的節目資料（不含聽到哪裡）

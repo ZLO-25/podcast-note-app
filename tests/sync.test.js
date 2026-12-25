@@ -103,3 +103,15 @@ test('打不開的檔案不影響其他檔案，也不會被覆蓋', async () =>
   await a.edit(meta, add('1', 'A')); await a.run();
   assert.equal(a.unreadable, 1); assert.equal(repo.files.get('notes/bad.enc').sha, 'x'); assert.equal(a.pending, 0); a.stop();
 });
+test('只加星號、沒寫筆記也會同步到別台；不會變成「最新的筆記」', async () => {
+  const repo = fakeRepo(); const a = await device(repo); const b = await device(repo);
+  await a.edit(meta, (d) => { d.star = { on: true, at: 5 }; }); await a.run(); await b.run();
+  assert.equal(repo.writes, 1); assert.equal(b.docs.get('ep1').doc.star.on, true); assert.equal(b.docs.get('ep1').doc.updatedAt, 0);
+  await b.edit(meta, (d) => { d.star = { on: false, at: 6 }; }); await b.run(); await a.run();
+  assert.equal(a.docs.get('ep1').doc.star.on, false); assert.equal(a.pending, 0); a.stop(); b.stop();
+});
+test('還沒同步就取消星號，不留下空檔案', async () => {
+  const repo = fakeRepo(); const a = await device(repo);
+  await a.edit(meta, (d) => { d.star = { on: true, at: 5 }; }); await a.edit(meta, (d) => { d.star = { on: false, at: 6 }; }); await a.run();
+  assert.equal(repo.writes, 0); assert.equal(a.docs.size, 0); a.stop();
+});

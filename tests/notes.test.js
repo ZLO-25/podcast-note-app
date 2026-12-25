@@ -51,3 +51,9 @@ test('匯出 Markdown 與搜尋', () => {
   assert.ok(matches('spaced  複習', '間隔複習 SPACED'));
   assert.ok(!matches('spaced 沒有', '間隔複習 SPACED'));
 });
+test('星號：最後一次按的為準，不受筆記新舊影響，順序不影響結果', () => {
+  const on = doc([n('a', 1, 'A', 9)], { updatedAt: 9, star: { on: true, at: 5 } });
+  const off = doc([], { updatedAt: 1, star: { on: false, at: 7 } });
+  assert.deepEqual(merge(on, off).star, { on: false, at: 7 }); assert.deepEqual(merge(off, on).star, { on: false, at: 7 });
+  assert.deepEqual(merge(on, doc([])).star, { on: true, at: 5 }); assert.equal(merge(doc([]), doc([])).star, undefined);
+});

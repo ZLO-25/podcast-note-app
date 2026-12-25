@@ -43,18 +43,22 @@ export function merge(a, b) {
   const [older, newer] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a];
   const meta = { ...older };
   for (const [k, v] of Object.entries(newer)) if (v !== undefined && v !== '' && v !== null) meta[k] = v;
-  return { ...meta, v: 2, notes: [...notes.values()].sort(byTime), deleted, updatedAt: Math.max(a.updatedAt, b.updatedAt) };
+  // 星號自己記時間：最後一次按的為準，和筆記誰比較新無關
+  const star = [a.star, b.star].filter(Boolean).sort((x, y) => y.at - x.at || Number(y.on) - Number(x.on))[0];
+  return { ...meta, v: 2, notes: [...notes.values()].sort(byTime), deleted, updatedAt: Math.max(a.updatedAt, b.updatedAt), ...(star && { star }) };
 }
 
 const signature = (n) => JSON.stringify([n.text, n.ms]);
-// 兩份筆記的內容一不一樣（不看標題等資料）
+// 只比筆記內容
 export const sameNotes = (a, b) => {
   const key = (d) => JSON.stringify([d.notes.map((n) => [n.id, n.ms, n.text, n.updatedAt]), Object.entries(d.deleted).sort()]);
   return key(normalize(a)) === key(normalize(b));
 };
+// 筆記和星號都一樣，才不用再同步（不看標題等資料）
+export const sameDoc = (a, b) => sameNotes(a, b) && !!a.star?.on === !!b.star?.on && (a.star?.at || 0) === (b.star?.at || 0);
 
 export function toMarkdown(doc, summary) {
-  const out = [`# ${doc.title || '未命名'}`, ''];
+  const out = [`# ${doc.star?.on ? '★ ' : ''}${doc.title || '未命名'}`, ''];
   if (doc.show) out.push(doc.show, '');
   if (doc.url) out.push(doc.url, '');
   if (summary) out.push(summary.trim(), '');

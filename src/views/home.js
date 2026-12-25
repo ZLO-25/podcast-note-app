@@ -1,5 +1,5 @@
 import { h, icon, cover, ago, dialog, run, oops, toast } from '../ui.js';
-import { app, loadShows, withNotes, cache, remember } from '../store.js';
+import { app, loadShows, withNotes, starred, cache, remember } from '../store.js';
 import { login, episodeIdFrom } from '../spotify.js';
 import { matches } from '../notes.js';
 
@@ -33,6 +33,7 @@ let sort = 'used';
 
 export function home({ on }) {
   const recent = h('section', {});
+  const again = h('section', {});
   const library = h('section', {});
   const grid = h('ul', { class: 'shows' });
   const status = h('p', { class: 'hint', role: 'status' });
@@ -42,6 +43,12 @@ export function home({ on }) {
     const docs = withNotes().slice(0, 4);
     recent.replaceChildren(...(docs.length ? [h('h2', {}, '繼續寫'), h('ul', { class: 'list' }, docs.map((d) => h('li', {}, h('a', { class: 'entry', href: `#/ep/${d.episodeId}` },
       cover(d.image, 'small', d.title), h('span', { class: 'grow' }, h('strong', { class: 'clamp', title: d.title }, d.title), h('span', { class: 'meta' }, h('mark', {}, `${d.notes.length} 筆`), h('span', {}, ago(d.updatedAt))))))))] : []));
+  }
+  const entry = (d) => h('li', {}, h('a', { class: 'entry', href: `#/ep/${d.episodeId}` }, cover(d.image, 'small', d.title),
+    h('span', { class: 'grow' }, h('strong', { class: 'clamp', title: d.title }, d.title), h('span', { class: 'meta' }, d.notes.length > 0 && h('mark', {}, `${d.notes.length} 筆`), h('span', {}, d.show || '')))));
+  function drawAgain() {
+    const docs = starred();
+    again.replaceChildren(...(docs.length ? [h('div', { class: 'bar' }, h('h2', {}, '要重聽', h('span', { class: 'count' }, String(docs.length))), docs.length > 4 && h('a', { class: 'button quiet', href: '#/notes?star' }, '看全部')), h('ul', { class: 'list' }, docs.slice(0, 4).map(entry))] : []));
   }
   function drawGrid() {
     const used = new Map();
@@ -77,10 +84,11 @@ export function home({ on }) {
       else if (force) oops(e);
     }
   }
-  on(app.sync, 'change', () => { drawRecent(); drawGrid(); });
+  on(app.sync, 'change', () => { drawRecent(); drawAgain(); drawGrid(); });
   drawRecent();
+  drawAgain();
   drawLibrary();
   update();
-  return { title: 'Podcast Note', root: true, el: h('div', { class: 'home' }, recent, library,
+  return { title: 'Podcast Note', root: true, el: h('div', { class: 'home' }, recent, again, library,
     h('p', { class: 'add' }, h('button', { class: 'quiet', onclick: addEpisode }, icon('plus'), '貼上單集連結，或手動建立'))) };
 }

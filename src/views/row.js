@@ -1,6 +1,6 @@
 // 一集 = 一列：左邊是集數，右邊直接寫筆記。沒有「新增、儲存」按鈕，打字就會存。
-import { h, icon, cover, day, minutes, toast, oops, run, grow, touch, dialog, copy } from '../ui.js';
-import { app, episode, notesOf, change } from '../store.js';
+import { h, icon, cover, day, minutes, toast, oops, run, grow, touch, dialog, copy, starButton } from '../ui.js';
+import { app, episode, notesOf, change, isStarred, setStar } from '../store.js';
 import { clock, parseClock, toMarkdown, normalize } from '../notes.js';
 
 const SAVE = 500; // 停止打字半秒後存檔
@@ -57,7 +57,8 @@ export function episodeRow(first, { withShow } = {}) {
     try { if (live()) await player().toggle(); else await player().go(ep, ep.played ? 0 : ep.resumeMs || 0); } catch (e) { cannotPlay(e, ep, ep.resumeMs); }
   }) });
   const sum = h('button', { class: 'quiet', onclick: () => askSummary(id) }, '請 Claude 總結');
-  const info = h('div', { class: 'info' }, withShow && cover(ep.image, 'small', ep.title), h('div', {}, title, meta, h('div', { class: 'acts' }, play, sum)));
+  const star = starButton(() => isStarred(id), (on) => setStar(ep, on));
+  const info = h('div', { class: 'info' }, withShow && cover(ep.image, 'small', ep.title), h('div', {}, title, meta, h('div', { class: 'acts' }, play, sum)), star);
 
   // ---- 右邊：筆記 ----
   const summary = h('details', { open: true, hidden: true }, h('summary', {}, 'Claude 的總結'));
@@ -185,6 +186,7 @@ export function episodeRow(first, { withShow } = {}) {
       const order = notes.map((n) => lines.get(n.id)?.el).filter(Boolean);
       if (order.some((x, i) => list.children[i] !== x)) list.prepend(...order);
     }
+    star.draw();
     sum.hidden = !notes.length;
     const md = app.sync.summaries.get(id)?.md;
     summary.hidden = !md;

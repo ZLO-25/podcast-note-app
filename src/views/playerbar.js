@@ -1,6 +1,6 @@
 // 底部播放列：進度、筆記位置、播放控制、音量、記一筆。
-import { h, icon, cover, run, toast, oops, dialog } from '../ui.js';
-import { app, events, notesOf } from '../store.js';
+import { h, icon, cover, run, toast, oops, dialog, starButton } from '../ui.js';
+import { app, events, notesOf, isStarred, setStar } from '../store.js';
 import { clock } from '../notes.js';
 import { cannotPlay, playFrom } from './row.js';
 
@@ -43,10 +43,11 @@ export function playerBar(bar, write) {
       list.length > 1 && h('div', { class: 'stack' }, list.map((x) => h('button', { disabled: x.active, onclick: run(async () => { await app.spotify.transfer(x.id); d.close(); toast(`改在 ${x.name} 播放`); setTimeout(() => p().refresh(), 1500); }) }, x.active ? `${x.name}（播放中）` : x.name))),
       h('div', { class: 'row end' }, h('button', { class: 'quiet', onclick: () => d.close() }, '關閉')));
   }
+  const star = starButton(() => !!now() && isStarred(now().episodeId), (on) => setStar(now(), on).then(draw));
   const pen = h('button', { class: 'primary', onclick: () => write(now()) }, icon('pen'), '記一筆');
   bar.replaceChildren(open, h('div', { class: 'mid' }, h('div', { class: 'controls' },
     h('button', { class: 'quiet', 'aria-label': '倒退 15 秒', onclick: skip(-15_000) }, '−15'), toggle, h('button', { class: 'quiet', 'aria-label': '快轉 30 秒', onclick: skip(30_000) }, '+30')),
-  h('div', { class: 'line' }, pos, track, end, speed)), h('div', { class: 'tail' }, sound, inline.el, pen));
+  h('div', { class: 'line' }, pos, track, end, speed)), h('div', { class: 'tail' }, star, sound, inline.el, pen));
 
   let seen = '';
   function draw() {
@@ -57,6 +58,7 @@ export function playerBar(bar, write) {
     pos.textContent = clock(at);
     if (e.durationMs) head.style.left = `${(at / e.durationMs) * 100}%`;
     inline.el.hidden = !inline.set();
+    star.draw();
     const notes = notesOf(e.episodeId);
     const state = [e.episodeId, e.playing, p().rate, e.title, notes.map((n) => n.ms)].join();
     if (state === seen) return;

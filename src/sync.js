@@ -1,6 +1,6 @@
 // 同步引擎：先存這台裝置，再送到 GitHub。
 // 原則：筆記一寫下就安全；網路、衝突、重開網頁都不會掉資料。
-import { merge, normalize, sameNotes } from './notes.js';
+import { merge, normalize, sameNotes, sameDoc } from './notes.js';
 
 const BACKOFF = [3_000, 10_000, 30_000, 120_000, 300_000];
 const QUIET = 5_000; // 停止編輯 5 秒後才送，避免每打一個字就一個 commit
@@ -49,7 +49,7 @@ export class Sync extends EventTarget {
         const before = await this.vault.open(old.blob).catch(() => null);
         if (before) {
           const merged = merge(before, r.doc);
-          if (old.dirty && !sameNotes(merged, r.doc)) { r.dirty = true; r.rev++; } // 另一個分頁有還沒送出的筆記
+          if (old.dirty && !sameDoc(merged, r.doc)) { r.dirty = true; r.rev++; } // 另一個分頁有還沒送出的筆記
           r.doc = merged;
         }
       }
@@ -67,7 +67,7 @@ export class Sync extends EventTarget {
       const data = await this.vault.open(f.blob);
       const id = path.split('/')[1].slice(0, -4);
       const mine = this.docs.get(id);
-      if (path.startsWith('notes/') && mine) { mine.doc = merge(mine.doc, data); mine.sha = f.sha; mine.dirty = f.dirty || !sameNotes(mine.doc, data); mine.rev++; } else this.#take(f, data);
+      if (path.startsWith('notes/') && mine) { mine.doc = merge(mine.doc, data); mine.sha = f.sha; mine.dirty = f.dirty || !sameDoc(mine.doc, data); mine.rev++; } else this.#take(f, data);
       this.#emit('change', { id });
     } catch { /* 另一個分頁用了不同密語，忽略 */ }
   }
@@ -80,7 +80,8 @@ export class Sync extends EventTarget {
     if (!r) this.docs.set(id, (r = { doc: normalize({ ...meta, notes: [] }), sha: null, dirty: false, rev: 0 }));
     const next = { ...r.doc, notes: r.doc.notes.map((n) => ({ ...n })), deleted: { ...r.doc.deleted } };
     change(next);
-    r.doc = normalize({ ...next, updatedAt: Date.now() });
+    // 只按星號不算改筆記，免得「最近的筆記」「總結最新一集」跟著跑掉
+    r.doc = normalize({ ...next, updatedAt: sameNotes(r.doc, next) ? r.doc.updatedAt : Date.now() });
     r.dirty = true;
     r.rev++;
     this.#emit('change', { id });
@@ -143,7 +144,7 @@ export class Sync extends EventTarget {
       await this.db.put('files', path, { path, sha, blob: await this.vault.seal(data) });
     } else {
       const mine = this.docs.get(id);
-      if (mine) { mine.doc = merge(mine.doc, data); mine.sha = sha; mine.dirty = !sameNotes(mine.doc, data); mine.rev++; } else this.docs.set(id, { doc: normalize(data), sha, dirty: false, rev: 0 });
+      if (mine) { mine.doc = merge(mine.doc, data); mine.sha = sha; mine.dirty = !sameDoc(mine.doc, data); mine.rev++; } else this.docs.set(id, { doc: normalize(data), sha, dirty: false, rev: 0 });
       await this.#persist(id);
     }
     this.#emit('change', { id });
@@ -151,7 +152,7 @@ export class Sync extends EventTarget {
   async #push() {
     for (const [id, r] of this.docs) {
       if (!r.dirty) continue;
-      if (!r.sha && !r.doc.notes.length) { this.docs.delete(id); await this.db.del('files', `notes/${id}.enc`); continue; } // 寫了又刪光，不用送
+      if (!r.sha && !r.doc.notes.length && !r.doc.star?.on) { this.docs.delete(id); await this.db.del('files', `notes/${id}.enc`); continue; } // 寫了又刪光，不用送
       const path = `notes/${id}.enc`;
       for (let attempt = 1; ; attempt++) {
         const rev = r.rev;
