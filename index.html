@@ -2,93 +2,41 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 只准連到這三個網域。就算程式被塞了惡意內容，也送不到別的地方 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://accounts.spotify.com https://api.spotify.com https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- 只准連到這三個網域，圖片只收 Spotify 的封面。就算程式被塞了惡意內容，也送不到別的地方 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src https://accounts.spotify.com https://api.spotify.com https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<title>Spotify note</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12163a">
+<title>Podcast Note</title>
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Spotify note</h1>
-  <button id="lock" class="quiet" hidden>上鎖</button>
-</header>
+<div id="gate"><noscript>這個網頁需要 JavaScript。</noscript></div>
 
-<p id="message" role="status" aria-live="polite" hidden></p>
-
-<main>
-  <form id="setup" hidden>
-    <h2>第一次設定</h2>
-    <p>這些資料會用密語加密後存在這個瀏覽器，之後只要輸入密語。</p>
-    <label>密語<input id="s-pass" type="password" autocomplete="new-password" minlength="8" required></label>
-    <label>再輸入一次密語<input id="s-pass2" type="password" autocomplete="new-password" required></label>
-    <p class="hint">電腦上的 PODCAST_NOTE_KEY 要用同一組。忘記密語，筆記就救不回來。</p>
-    <label>Spotify Client ID<input id="s-client" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-    <label>GitHub token<input id="s-token" type="password" autocomplete="off" required></label>
-    <label>私有 repo<input id="s-repo" value="ZLO-25/podcast-note-data" autocapitalize="off" spellcheck="false" pattern="[\w.\-]+/[\w.\-]+" required></label>
-    <button class="primary">檢查並儲存</button>
-  </form>
-
-  <form id="unlock" hidden>
-    <h2>解鎖</h2>
-    <label>密語<input id="u-pass" type="password" autocomplete="current-password" required></label>
-    <button class="primary">解鎖</button>
-    <button type="button" id="reset" class="quiet">清除這個瀏覽器的設定</button>
-  </form>
-
-  <div id="app" hidden>
-    <nav>
-      <button id="tab-note" aria-pressed="true">記筆記</button>
-      <button id="tab-history" aria-pressed="false">歷史</button>
+<div id="app" hidden>
+  <header class="top">
+    <button id="back" class="quiet icon-only" aria-label="返回" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <p id="title"></p>
+    <nav aria-label="主要頁面">
+      <a href="#/" data-tab="home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>節目</a>
+      <a href="#/notes" data-tab="notes"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg>筆記</a>
     </nav>
-
-    <section id="note-view">
-      <div id="connect" hidden>
-        <p>連接 Spotify 後，才能抓到目前播到哪裡。</p>
-        <button id="spotify-login" class="primary">連接 Spotify</button>
-      </div>
-
-      <article id="episode">
-        <p id="ep-show" class="hint"></p>
-        <h2 id="ep-title">還沒選節目</h2>
-        <p class="row">
-          <button id="refresh" class="quiet">抓目前播放的集數</button>
-          <button id="manual" class="quiet">手動建立</button>
-          <a id="ep-link" target="_blank" rel="noopener noreferrer" hidden>在 Spotify 開啟</a>
-        </p>
-      </article>
-
-      <form id="manual-form" hidden>
-        <label>標題<input id="m-title" required maxlength="200"></label>
-        <button class="primary">建立</button>
-      </form>
-
-      <form id="composer" hidden>
-        <label class="time">時間<input id="c-time" inputmode="numeric" placeholder="12:34" pattern="\d{1,3}:[0-5]\d" title="分:秒，例如 12:34" required></label>
-        <label>筆記<textarea id="c-text" rows="4" required></textarea></label>
-        <p class="row"><button class="primary">加入</button><button type="button" id="c-cancel" class="quiet">取消</button></p>
-      </form>
-
-      <ol id="notes"></ol>
-      <div id="others" hidden></div>
-
-      <div id="dock">
-        <button id="mark">記一筆</button>
-        <button id="save" disabled>儲存</button>
-      </div>
-    </section>
-
-    <section id="history-view" hidden>
-      <button id="history-reload" class="quiet">重新整理</button>
-      <div id="history"></div>
-    </section>
+    <button id="sync" class="quiet" aria-live="polite"></button>
+    <a class="button quiet icon-only" href="#/settings" aria-label="設定"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg></a>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <footer>節目名稱、封面與播放資料來自 Spotify</footer>
+  <div class="bottom">
+    <aside id="playing" aria-label="正在播放" hidden></aside>
+    <div id="dock"></div>
   </div>
-</main>
-
-<footer>節目資料由 Spotify 提供</footer>
-<script type="module" src="app.js"></script>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
